@@ -5,12 +5,7 @@ import os
 import json
 import asyncio
 import tqdm
-async def countdown(seconds):
-    """显示倒计时"""
-    for i in range(seconds, 0, -1):
-        print(f"\r⏳ 请在 {i:02d} 秒内输入验证码...", end='', flush=True)
-        await asyncio.sleep(1)
-    print("\r⏰ 验证码输入超时！                         ")
+
 
 async def input_with_timeout(prompt, timeout):
     """等待用户输入验证码，带超时"""
@@ -21,14 +16,22 @@ async def input_with_timeout(prompt, timeout):
     except asyncio.TimeoutError:
         return None
 
-async def enter_wordlist_emaillway(p):
+async def enter_wordlist_emaillway(p,config):
     """
     使用邮箱和密码登录有道词典网页版单词本。
     尝试从本地存储的 cookies 恢复登录状态，如果失败则执行邮箱密码登录流程。
     登录成功后保存 cookies。
     """
-    personal_email = "cyo6178yy@163.com"
-    personal_password = "889028Ceo!"
+    personal_email = config["credentials"]['email']
+    personal_password = config["credentials"]['password']
+    if len(personal_email)==0 and len(personal_password)==0:
+        print("❌ 请在config.json中填写邮箱和密码。")
+        return None, None
+    else:
+        print(f'确认邮箱地址和密码无误\n {personal_email} , 密码:{personal_password}')
+        await asyncio.sleep(3)
+
+
     print("🚀🚀🚀 启动浏览器") # headless=False 时不是无头浏览器，只是显示出来
 
     # 使用 launch_persistent_context 替代 launch 来实现更好的数据持久化
@@ -116,7 +119,7 @@ async def enter_wordlist_emaillway(p):
                 await asyncio.sleep(random.uniform(4, 6)) # 短暂等待查看状态
 
         except Exception as e:
-            print(f"❌ 邮箱登录过程中出错: {type(e).__name__} - {e}")
+            print(f"❌ 邮箱登录过程中出错: {type(e).__name__} - {e},请检查登录流程和config信息。")
             # 可以选择在此处截图以便调试
             # await page.screenshot(path="login_error.png")
             await asyncio.sleep(random.uniform(1, 3))
@@ -124,12 +127,13 @@ async def enter_wordlist_emaillway(p):
         print("✅ 已经是登录状态（或已处于目标页面），无需重新登录")
     return page, context # 返回 page 和 context 以便后续使用
 
-async def enter_wordlist_phoneway(p):
+async def enter_wordlist_phoneway(p, config):
     """
     通过手机号验证码方式登录有道词典网页版，并进入单词本页面。
     
     参数:
         p (Playwright): Playwright 实例对象，用于控制浏览器操作。
+        config (dict): 配置信息字典（虽然当前函数中未使用该参数）。
         
     返回:
         tuple: 包含两个元素：
@@ -137,7 +141,14 @@ async def enter_wordlist_phoneway(p):
             - context (BrowserContext): 浏览器上下文对象，可用于后续操作。
     """
 
-    personal_phone_number = '15356125932'
+    personal_phone_number = config["credentials"]['phone']
+    if len(personal_phone_number) != 11: # 检查手机号长度
+        print("❌ 手机号长度有误，请检查config信息。")
+        return None, None
+    else:
+        print(f"✅ 手机号长度正确，请确认手机号是否正确。\n 电话号码：{personal_phone_number}")
+        await asyncio.sleep(3)
+
     print("🚀🚀🚀 启动浏览器") 
 
     # 使用持久化用户数据目录启动 Chromium 浏览器，便于保持登录状态等信息
@@ -220,7 +231,7 @@ async def enter_wordlist_phoneway(p):
                     return
 
             else:
-                print("❌ 手机验证码输入超时，请重新运行，程序结束！")
+                print("❌ 手机验证码输入超时，请重新运行，程序结束！,请检察config.json文件")
                 await context.close()
                 return
 
@@ -228,7 +239,7 @@ async def enter_wordlist_phoneway(p):
             print("✅ 已经是登录状态，无需重新登录")
 
         except Exception as e:
-            print(f"❌ 手机验证码登录时出错: {e}")
+            print(f"❌ 手机验证码登录时出错: {e},请检察config.json文件")
             await context.close()
             return
     
@@ -238,47 +249,91 @@ async def enter_wordlist_phoneway(p):
     await asyncio.sleep(random.uniform(1, 2))
     return page, context
     
+
+
 async def fetch_wordlist_raw(page):
+    """
+    异步函数：从网页中抓取单词列表并保存为 JSON 文件。
+
+    参数:
+        page (playwright.async_api.Page): 已经加载目标页面的 Playwright 页面对象。
+
+    返回值:
+        None: 无返回值，结果将写入本地文件 "words_crawler_list.json"。
+
+    功能说明:
+        1. 等待页面中的单词卡片和分页按钮加载完成；
+        2. 获取总页数，并依次遍历每一页；
+        3. 提取每个单词及其释义，构造字典列表；
+        4. 模拟人类操作延迟，防止请求过快被封；
+        5. 将最终结果保存到 JSON 文件中。
+    """
+    print("⏰开始抓取单词列表...")
+
+    # 随机等待一段时间模拟用户行为
     await asyncio.sleep(random.uniform(1, 2))
+
     word_card_slelctor = ".word-cord"
     next_page_selector = ".pagination-button.next"
+
     try:
+        # 等待单词卡片出现，并尝试获取总页数
         await page.wait_for_selector(word_card_slelctor, state="visible", timeout=3000)
         total_page = await page.get_by_text("共", exact=False).filter(has_text="页").text_content()
-    except :
+    except:
         print(f"❌ 词表没有找到单词！")
         return
+
     words_json = []
+
     try:
+        # 解析总页数并开始循环抓取每一页的内容
         total_page = int(total_page[2:-2])
         print(f"total_page:{total_page},开始尝试爬取单词列表。")
-        for i in tqdm.tqdm(range(total_page-1)):
+
+        for i in tqdm.tqdm(range(total_page - 1)):
+            # 等待当前页的单词卡片加载完成
             await page.wait_for_selector(word_card_slelctor, state="visible", timeout=3000)
             word_list = page.locator(word_card_slelctor)
             page_count_count = await word_list.count()
+
+            # 遍历当前页的所有单词项，提取名称和释义
             for i in range(page_count_count):
                 word_name = await word_list.nth(i).locator('.word-name').text_content()
                 word_mean = await word_list.nth(i).locator('.word-detail').text_content()
-                words_json.append({"word": word_name.strip(),
-                                   "definition": word_mean.strip()})
+                words_json.append({
+                    "word": word_name.strip(),
+                    "definition": word_mean.strip()
+                })
+
+            # 点击下一页按钮并等待新页面加载
             await page.wait_for_selector(next_page_selector, state='visible', timeout=3000)
             await page.click(next_page_selector)
+
+            # 随机休眠模拟人工翻页
             await asyncio.sleep(random.uniform(1.2, 3.4))
+
         print(f"✅ 单词列表获取成功！")
 
     except Exception as e:
         print(f"❌ 获取单词列表时出错: {e}")
 
+    # 将收集到的单词数据写入 JSON 文件
     with open("words_crawler_list.json", "w", encoding="utf-8") as f:
         json.dump(words_json, f, ensure_ascii=False, indent=2)
 
-    print("✅ 获取单词列表成功！")
 
 
 async def main():
     async with async_playwright() as p:
-        page,contxt =  await enter_wordlist_phoneway(p)
-        #page,contxt =  await enter_wordlist_emaillway(p)
+        with open("config.json", "r", encoding="utf-8") as f:
+            config = json.load(f)
+        if config['login_method'] == 'phone':
+            page,contxt =  await enter_wordlist_phoneway(p,config)
+        elif config['login_method'] == 'email':
+            page,contxt =  await enter_wordlist_emaillway(p,config)
+        else:
+            print("❌ 请在config.json中填写正确的登录方式！")
         await fetch_wordlist_raw(page)
 
 if __name__ == "__main__":

@@ -1,3 +1,6 @@
 youdao_data_email/
 youdao_data_phone/
 words_crawler_list.json
+config.json
+state.json
+state_email.json
