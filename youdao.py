@@ -4,7 +4,7 @@ import sys
 import os
 import json
 import asyncio
-
+import tqdm
 async def countdown(seconds):
     """显示倒计时"""
     for i in range(seconds, 0, -1):
@@ -241,14 +241,37 @@ async def enter_wordlist_phoneway(p):
 async def fetch_wordlist_raw(page):
     await asyncio.sleep(random.uniform(1, 2))
     word_card_slelctor = ".word-cord"
+    next_page_selector = ".pagination-button.next"
     try:
         await page.wait_for_selector(word_card_slelctor, state="visible", timeout=3000)
+        total_page = await page.get_by_text("共", exact=False).filter(has_text="页").text_content()
     except :
         print(f"❌ 词表没有找到单词！")
         return
-    word_list = page.locator(word_card_slelctor)
-    word_name = await word_list.nth(1).locator('.word-name').text_content()
-    print(f"sample word:{word_name} ")
+    words_json = []
+    try:
+        total_page = int(total_page[2:-2])
+        print(f"total_page:{total_page},开始尝试爬取单词列表。")
+        for i in tqdm.tqdm(range(total_page-1)):
+            await page.wait_for_selector(word_card_slelctor, state="visible", timeout=3000)
+            word_list = page.locator(word_card_slelctor)
+            page_count_count = await word_list.count()
+            for i in range(page_count_count):
+                word_name = await word_list.nth(i).locator('.word-name').text_content()
+                word_mean = await word_list.nth(i).locator('.word-detail').text_content()
+                words_json.append({"word": word_name.strip(),
+                                   "definition": word_mean.strip()})
+            await page.wait_for_selector(next_page_selector, state='visible', timeout=3000)
+            await page.click(next_page_selector)
+            await asyncio.sleep(random.uniform(1.2, 3.4))
+        print(f"✅ 单词列表获取成功！")
+
+    except Exception as e:
+        print(f"❌ 获取单词列表时出错: {e}")
+
+    with open("words_crawler_list.json", "w", encoding="utf-8") as f:
+        json.dump(words_json, f, ensure_ascii=False, indent=2)
+
     print("✅ 获取单词列表成功！")
 
 
