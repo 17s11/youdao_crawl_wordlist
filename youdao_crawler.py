@@ -1,3 +1,5 @@
+from output_moudle import convert_to_csv, generate_vocabulary_pdf
+
 from playwright.async_api import async_playwright, TimeoutError
 import random
 import sys
@@ -290,14 +292,7 @@ async def fetch_wordlist_raw(page):
         # 解析总页数并开始循环抓取每一页的内容
         total_page = int(total_page[2:-2])
         print(f"total_page:{total_page},开始尝试爬取单词列表。")
-
-        for i in tqdm.tqdm(range(total_page - 1)):
-            # 等待当前页的单词卡片加载完成
-            await page.wait_for_selector(word_card_slelctor, state="visible", timeout=3000)
-            word_list = page.locator(word_card_slelctor)
-            page_count_count = await word_list.count()
-
-            # 遍历当前页的所有单词项，提取名称和释义
+        if total_page == 1:
             for i in range(page_count_count):
                 word_name = await word_list.nth(i).locator('.word-name').text_content()
                 word_mean = await word_list.nth(i).locator('.word-detail').text_content()
@@ -305,10 +300,26 @@ async def fetch_wordlist_raw(page):
                     "word": word_name.strip(),
                     "definition": word_mean.strip()
                 })
+            await asyncio.sleep(random.uniform(1.2, 3.4))
 
-            # 点击下一页按钮并等待新页面加载
-            await page.wait_for_selector(next_page_selector, state='visible', timeout=3000)
-            await page.click(next_page_selector)
+        for i in tqdm.tqdm(range(total_page)):
+            # 等待当前页的单词卡片加载完成
+            await page.wait_for_selector(word_card_slelctor, state="visible", timeout=3000)
+            word_list = page.locator(word_card_slelctor)
+            page_count_count = await word_list.count()
+
+            # 遍历当前页的所有单词项，提取名称和释义
+            for j in range(page_count_count):
+                word_name = await word_list.nth(j).locator('.word-name').text_content()
+                word_mean = await word_list.nth(j).locator('.word-detail').text_content()
+                words_json.append({
+                    "word": word_name.strip(),
+                    "definition": word_mean.strip()
+                })
+            if i < total_page - 1:
+                # 点击下一页按钮并等待新页面加载
+                await page.wait_for_selector(next_page_selector, state='visible', timeout=3000)
+                await page.click(next_page_selector)
 
             # 随机休眠模拟人工翻页
             await asyncio.sleep(random.uniform(1.2, 3.4))
@@ -319,8 +330,10 @@ async def fetch_wordlist_raw(page):
         print(f"❌ 获取单词列表时出错: {e}")
 
     # 将收集到的单词数据写入 JSON 文件
-    with open("words_crawler_list.json", "w", encoding="utf-8") as f:
-        json.dump(words_json, f, ensure_ascii=False, indent=2)
+    # with open("words_crawler_list.json", "w", encoding="utf-8") as f:
+    #     json.dump(words_json, f, ensure_ascii=False, indent=2)
+
+    return words_json
 
 
 
@@ -334,7 +347,20 @@ async def main():
             page,contxt =  await enter_wordlist_emaillway(p,config)
         else:
             print("❌ 请在config.json中填写正确的登录方式！")
-        await fetch_wordlist_raw(page)
+        try:
+            words_json = await fetch_wordlist_raw(page)
+            if config['output_format'] == 'csv':
+                convert_to_csv(words_json)
+                print("✅ 单词列表已保存为 CSV 文件！请检查当前目录下的 csv_output文件夹。")
+            elif config['output_format'] == 'pdf':
+                generate_vocabulary_pdf(words_json)
+                print("✅ 单词列表已保存为 PDF 文件！请检查当前目录下的 pdf_output文件夹。")
+            else:
+                convert_to_csv(words_json)
+                generate_vocabulary_pdf(words_json)
+                print("未指定输出格式！\n ✅ 单词列表已保存为 CSV 和 PDF 文件！请检查当前目录下的 csv_output和pdf_output文件夹。")
+        except Exception as e:
+            print(f"❌ 获取单词列表时出错: {e}")
 
 if __name__ == "__main__":
     asyncio.run(main())

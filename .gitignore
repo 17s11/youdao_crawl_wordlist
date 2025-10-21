@@ -4,3 +4,5 @@ words_crawler_list.json
 config.json
 state.json
 state_email.json
+*.pdf
+*.csv
