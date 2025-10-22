@@ -1,0 +1,21 @@
+{
+  "__comment_1__": "【必选】登录方式：",
+  "__comment_2__": "  - 如果你用 邮箱+密码 登录，请填 \"email\"",
+  "__comment_3__": "  - 如果你用 手机号+验证码 登录，请填 \"phone\"",
+  "login_method": "phone",
+
+  "__comment_4__": "【账号信息】",
+  "credentials": {
+    "__comment_5__": "如果 login_method 是 \"email\"，请填写下面两项",
+    "email": "your_email",
+    "password": "your_password",
+
+    "__comment_6__": "如果 login_method 是 \"phone\"，请填写你的手机号（11位，不要加+86）",
+    "phone": "10000000000"
+  },
+
+  "__comment_7__": "【输出格式】",
+  "__comment_8__": "  - \"csv\"：生成表格文件（可用 Excel 打开，推荐）",
+  "__comment_9__": "  - \"pdf\"：生成 PDF 文件",
+  "output_format": "pdf"
+}
