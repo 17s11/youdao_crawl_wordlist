@@ -358,7 +358,7 @@ async def main():
             else:
                 convert_to_csv(words_json)
                 generate_vocabulary_pdf(words_json)
-                print("未指定输出格式！\n ✅ 单词列表已保存为 CSV 和 PDF 文件！请检查当前目录下的 csv_output和pdf_output文件夹。")
+                print("❗ 未指定输出格式！\n ✅ 单词列表已保存为 CSV 和 PDF 文件！请检查当前目录下的 csv_output和pdf_output文件夹。")
         except Exception as e:
             print(f"❌ 获取单词列表时出错: {e}")
 
