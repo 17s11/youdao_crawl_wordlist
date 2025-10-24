@@ -82,5 +82,3 @@ playwright install chromium
    - **登录失败**：检查手机号/邮箱格式、网络连接、验证码时效
    - **中文乱码**：确保系统已安装微软雅黑字体（Windows）
    - **浏览器报错**：执行`playwright install`重新安装浏览器
-
-> 项目不会定期维护，更新全凭心情，应该不太可能（笑），最新版本请查看 [GitHub仓库](https://github.com/17s11)
