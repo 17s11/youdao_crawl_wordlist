@@ -41,7 +41,7 @@ async def enter_wordlist_emaillway(p,config):
     context = await p.chromium.launch_persistent_context(
         user_data_dir=user_data_dir,
         headless=False,
-        channel='chrome'
+        # channel='chrome'
     )
     
     page = await context.new_page()
@@ -158,7 +158,7 @@ async def enter_wordlist_phoneway(p, config):
     context = await p.chromium.launch_persistent_context(
         user_data_dir=user_data_dir,
         headless=False,
-        channel='chrome'
+        #channel='chrome'
     )
 
     page = await context.new_page()
